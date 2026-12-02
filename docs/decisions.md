@@ -18,3 +18,5 @@ ADR-021 ABS data comes from the ABS Data API (CSV with labels). Series ids look 
 ADR-022 The ABS API serves only the latest (revised) numbers. Revisions are captured from our first download onward; earlier history is NOT point-in-time.
         Backtests that use ABS history must treat it as revised data (look-ahead risk) until release dates (B-008) and vintages accumulate.
 ADR-023 Monthly CPI (dataflow CPI) is the tactical inflation signal; quarterly CPI (CPI_Q) provides the long seasonally adjusted history.
+ADR-024 The dashboard is a private Streamlit app run inside the Codespace (port 8501 stays Private). It reads the database read-only.
+ADR-025 Streamlit is installed with --only-binary so a missing prebuilt package fails fast instead of compiling for a long time.
