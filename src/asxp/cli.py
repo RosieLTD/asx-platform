@@ -2,9 +2,9 @@
 import argparse
 import urllib.error
 
-from . import db, pipeline, prices, rba, registry
+from . import abs_api, db, pipeline, prices, rba, registry
 
-REGISTRY_IDS = {"rba": "rba_tables", "prices": "prototype_prices"}
+REGISTRY_IDS = {"rba": "rba_tables", "prices": "prototype_prices", "abs": "abs_data_api"}
 
 
 def cmd_init_db(args):
@@ -54,6 +54,48 @@ def _ingest_prices(con):
     return 1 if failures else 0
 
 
+def _ingest_abs(con):
+    failures = 0
+    for ds in abs_api.load_config():
+        try:
+            r = abs_api.ingest_dataset(con, ds)
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            failures += 1
+            print(f"FAILED {ds['id']}: {e}  [{abs_api.BASE_URL.format(flow=ds['flow'], key=ds['key'])}]")
+            continue
+        if r["status"] == "skipped":
+            print(f"{ds['id']}: unchanged since last load")
+            continue
+        print(f"{ds['id']}: {r['series_in_file']} series, {r['values_in_file']} values, "
+              f"{r['new_rows']} new rows, {r['first_date']} to {r['last_date']}")
+        for s in r["series_summary"][:14]:
+            print(f"    {s['series_id']}  {s['title'][:80]}  {s['first']}..{s['last']} n={s['n']}")
+        if r["series_in_file"] > 14:
+            print(f"    ... and {r['series_in_file'] - 14} more series")
+    return 1 if failures else 0
+
+
+def cmd_checks(args):
+    con = db.connect()
+    print("Daily price moves larger than 15%:")
+    rows = con.execute(
+        "SELECT instrument_id, trade_date, prev, close, close / prev - 1 FROM ("
+        "SELECT instrument_id, trade_date, close, lag(close) OVER "
+        "(PARTITION BY instrument_id ORDER BY trade_date) AS prev FROM mkt.price_daily) t "
+        "WHERE prev > 0 AND abs(close / prev - 1) > 0.15 ORDER BY instrument_id, trade_date").fetchall()
+    for r in rows:
+        print(f"   {r[0]:<5} {r[1]}  {r[2]} -> {r[3]}  ({r[4] * 100:+.1f}%)")
+    if not rows:
+        print("   none")
+    print("Latest data by dataset:")
+    for r in con.execute(
+        "SELECT split_part(series_id, ':', 1) || ':' || split_part(series_id, ':', 2) AS dataset, "
+        "count(DISTINCT series_id), min(period_end), max(period_end) "
+        "FROM econ.observation GROUP BY 1 ORDER BY 1").fetchall():
+        print(f"   {r[0]:<16} {r[1]:>3} series   {r[2]} to {r[3]}")
+    return 0
+
+
 def cmd_ingest(args):
     sources = registry.load_registry()
     registry_id = REGISTRY_IDS.get(args.source, args.source)
@@ -71,6 +113,8 @@ def cmd_ingest(args):
         return _ingest_rba(con)
     if args.source == "prices":
         return _ingest_prices(con)
+    if args.source == "abs":
+        return _ingest_abs(con)
     print(f"No connector for '{args.source}' yet - it arrives in a later phase.")
     return 1
 
@@ -176,7 +220,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="asxp")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("init-db", help="create the database and tables")
-    p = sub.add_parser("ingest", help="ingest a source (dummy, rba, prices)")
+    p = sub.add_parser("ingest", help="ingest a source (dummy, rba, prices, abs)")
     p.add_argument("source")
     sub.add_parser("health", help="check the platform is healthy")
     p = sub.add_parser("find", help="search loaded series by id or title")
@@ -185,8 +229,9 @@ def main(argv=None):
     p.add_argument("series_id")
     p = sub.add_parser("price", help="show the latest closes for an instrument")
     p.add_argument("instrument_id")
+    sub.add_parser("checks", help="list unusual price moves and data freshness")
     args = parser.parse_args(argv)
     return {
         "init-db": cmd_init_db, "ingest": cmd_ingest, "health": cmd_health,
-        "find": cmd_find, "show": cmd_show, "price": cmd_price,
+        "find": cmd_find, "show": cmd_show, "price": cmd_price, "checks": cmd_checks,
     }[args.command](args)

@@ -14,3 +14,7 @@ ADR-017 Prototype prices come from the Yahoo Finance chart endpoint (personal us
 ADR-018 Bar timestamps are converted to the Sydney trading date (not the UTC date).
 ADR-019 These are PRICE indices (no dividends). Sector returns exclude dividends until a vendor with accumulation indices is chosen (B-012).
 ADR-020 Run price updates after the ASX close (after 5pm Sydney) so the last bar is a final close.
+ADR-021 ABS data comes from the ABS Data API (CSV with labels). Series ids look like ABS:<DATAFLOW>:<dimension codes>, e.g. ABS:LF:M13.3.1599.20.AUS.M.
+ADR-022 The ABS API serves only the latest (revised) numbers. Revisions are captured from our first download onward; earlier history is NOT point-in-time.
+        Backtests that use ABS history must treat it as revised data (look-ahead risk) until release dates (B-008) and vintages accumulate.
+ADR-023 Monthly CPI (dataflow CPI) is the tactical inflation signal; quarterly CPI (CPI_Q) provides the long seasonally adjusted history.

@@ -13,3 +13,6 @@ tables:
   - slug: i2
     title: Commodity prices
     watch: [GRCPAIAD]
+  - slug: f1
+    title: Interest rates and yields - money market - daily
+    watch: [FIRMMCRTD]

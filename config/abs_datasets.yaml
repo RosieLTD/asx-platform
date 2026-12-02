@@ -1,0 +1,22 @@
+# ABS datasets to download (Data API, SDMX). In a key, '+' means "or" and a blank part means "any".
+# Dimension order is shown in comments. Only series that exist are returned.
+datasets:
+  # CPI monthly: MEASURE.INDEX.TSEST.REGION.FREQ
+  #   MEASURE 1 index, 2 % change on previous period, 3 % change on year earlier
+  #   INDEX 10001 All groups CPI, 999902 Trimmed mean; TSEST 10 original, 20 seasonally adjusted
+  - id: cpi_monthly
+    flow: CPI
+    key: "1+2+3.10001+999902.10+20.50.M"
+  # CPI quarterly (long history, seasonally adjusted headline, trimmed mean, weighted median)
+  - id: cpi_quarterly
+    flow: CPI_Q
+    key: "all"
+  # Labour force: MEASURE.SEX.AGE.TSEST.REGION.FREQ  (M13 = unemployment rate, 3 = persons, 1599 = all ages)
+  - id: labour_force
+    flow: LF
+    key: "M13.3.1599.10+20+30.AUS.M"
+  # Wage Price Index: MEASURE.INDEX.SECTOR.INDUSTRY.TSEST.REGION.FREQ
+  #   THRPEB = total hourly rates of pay excluding bonuses; sector 7 = private and public; TOT = all industries
+  - id: wage_price_index
+    flow: WPI
+    key: "1+2+3.THRPEB.7.TOT.10+20+30.AUS.Q"
