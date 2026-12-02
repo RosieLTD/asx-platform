@@ -84,7 +84,7 @@ for i in ["AXJO"] + picked:
         f"Since {start:%b %Y}": pct(since)}))
 table.sort(key=lambda t: t[0], reverse=True)
 st.subheader("Price performance (sorted by 3 months)")
-st.dataframe(pd.DataFrame([row for _, row in table]), hide_index=True, use_container_width=True)
+st.dataframe(pd.DataFrame([row for _, row in table]), hide_index=True, width='stretch')
 
 # ---- macro overlay
 st.subheader(f"Macro overlay: {macro_label}")
