@@ -20,3 +20,4 @@ ADR-022 The ABS API serves only the latest (revised) numbers. Revisions are capt
 ADR-023 Monthly CPI (dataflow CPI) is the tactical inflation signal; quarterly CPI (CPI_Q) provides the long seasonally adjusted history.
 ADR-024 The dashboard is a private Streamlit app run inside the Codespace (port 8501 stays Private). It reads the database read-only.
 ADR-025 Streamlit is installed with --only-binary so a missing prebuilt package fails fast instead of compiling for a long time.
+ADR-026 Formal quality checks live in `asxp quality` (stale prices, gaps over 6 days, coverage against the ASX 200, bad values, duplicates, stale series, failed ingestion runs). FAIL returns exit code 1; WARN does not.

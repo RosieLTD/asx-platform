@@ -259,6 +259,20 @@ def cmd_dictionary(args):
     return 0
 
 
+def cmd_quality(args):
+    from asxp import quality
+
+    con = db.connect()
+    db.init_db(con)
+    results = quality.run_quality(con)
+    for level, check, detail in results:
+        print(f"{level:<5} {check:<28} {detail}")
+    fails = sum(1 for r in results if r[0] == "FAIL")
+    warns = sum(1 for r in results if r[0] == "WARN")
+    print(f"QUALITY: {fails} failure(s), {warns} warning(s)")
+    return 1 if fails else 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="asxp")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -273,10 +287,11 @@ def main(argv=None):
     p = sub.add_parser("price", help="show the latest closes for an instrument")
     p.add_argument("instrument_id")
     sub.add_parser("checks", help="list unusual price moves and data freshness")
+    sub.add_parser("quality", help="run formal data-quality checks")
     sub.add_parser("dashboard", help="start the private dashboard")
     sub.add_parser("dictionary", help="write docs/data_dictionary.md from the database")
     args = parser.parse_args(argv)
     return {
         "init-db": cmd_init_db, "ingest": cmd_ingest, "health": cmd_health,
-        "find": cmd_find, "show": cmd_show, "price": cmd_price, "checks": cmd_checks, "dashboard": cmd_dashboard, "dictionary": cmd_dictionary,
+        "find": cmd_find, "show": cmd_show, "price": cmd_price, "checks": cmd_checks, "quality": cmd_quality, "dashboard": cmd_dashboard, "dictionary": cmd_dictionary,
     }[args.command](args)
