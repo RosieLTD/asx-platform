@@ -21,3 +21,4 @@ ADR-023 Monthly CPI (dataflow CPI) is the tactical inflation signal; quarterly C
 ADR-024 The dashboard is a private Streamlit app run inside the Codespace (port 8501 stays Private). It reads the database read-only.
 ADR-025 Streamlit is installed with --only-binary so a missing prebuilt package fails fast instead of compiling for a long time.
 ADR-026 Formal quality checks live in `asxp quality` (stale prices, gaps over 6 days, coverage against the ASX 200, bad values, duplicates, stale series, failed ingestion runs). FAIL returns exit code 1; WARN does not.
+ADR-027 Sector index history from Yahoo is weekly (Fridays) from 2013-03-08 to 2013-07-26 and daily after that, found by `asxp quality`. Analysis and the dashboard start the all-sector view at 2013-07-26. The weekly stretch stays in the database but must not be used for daily-return statistics.

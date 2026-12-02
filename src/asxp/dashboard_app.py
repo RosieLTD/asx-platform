@@ -7,7 +7,7 @@ import streamlit as st
 
 from asxp import dashboard_data as dd
 
-ALL_SECTORS_START = date(2013, 3, 6)  # first date with data for all 11 sectors
+ALL_SECTORS_START = date(2013, 7, 26)  # sector data is weekly before this date, daily from here
 
 st.set_page_config(page_title="ASX sectors and the economy", layout="wide")
 
@@ -47,7 +47,7 @@ st.caption(f"Private research dashboard. Prices to {last_day:%d %b %Y}. "
 with st.sidebar:
     st.header("Controls")
     periods = {"1 year": 365, "3 years": 3 * 365, "5 years": 5 * 365, "10 years": 10 * 365,
-               "Since March 2013 (all sectors)": None}
+               "Since July 2013 (all sectors, daily data)": None}
     choice = st.selectbox("Period", list(periods), index=1)
     days = periods[choice]
     start = ALL_SECTORS_START if days is None else max(ALL_SECTORS_START, last_day - timedelta(days=days))
