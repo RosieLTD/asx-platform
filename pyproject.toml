@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "asxp"
+version = "0.1.0"
+description = "ASX Economic and Alternative Intelligence Platform"
+requires-python = ">=3.10"
+dependencies = [
+    "duckdb>=1.4.1",
+    "pyyaml>=6.0.3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3.4"]
+
+[project.scripts]
+asxp = "asxp.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

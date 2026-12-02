@@ -1,0 +1,103 @@
+# Source registry: single source of truth for licence and access status (ADR-005).
+# licence_status: open | personal_use_only | verify | restricted
+# 'restricted' sources are blocked from ingestion by the code.
+sources:
+  - id: dummy
+    name: Dummy test source
+    owner: local
+    access_method: built-in test data
+    licence_status: open
+    personal_use: true
+    frequency: n/a
+    url: "local://dummy"
+    notes: Used only to prove the pipeline works end to end.
+
+  - id: abs_data_api
+    name: Australian Bureau of Statistics Data API
+    owner: ABS
+    access_method: SDMX REST API
+    licence_status: open
+    personal_use: true
+    frequency: monthly/quarterly
+    url: "https://www.abs.gov.au"
+    notes: Generally Creative Commons Attribution. Verify at connector build.
+
+  - id: rba_tables
+    name: RBA statistical tables
+    owner: RBA
+    access_method: CSV/XLS downloads
+    licence_status: open
+    personal_use: true
+    frequency: daily to quarterly
+    url: "https://www.rba.gov.au"
+    notes: Free with attribution. Check copyright page at connector build.
+
+  - id: prototype_prices
+    name: Prototype price source (Yahoo Finance or Stooq)
+    owner: third party
+    access_method: unofficial downloads
+    licence_status: personal_use_only
+    personal_use: true
+    frequency: daily
+    url: "https://stooq.com"
+    notes: Personal use only; replace with a licensed vendor if the evaluation (B-012) justifies it.
+
+  - id: asic_short
+    name: ASIC short position reports
+    owner: ASIC
+    access_method: CSV downloads
+    licence_status: open
+    personal_use: true
+    frequency: daily
+    url: "https://asic.gov.au"
+    notes: Open government data. Verify terms at connector build.
+
+  - id: gdelt
+    name: GDELT news tone
+    owner: GDELT Project
+    access_method: bulk files / BigQuery
+    licence_status: open
+    personal_use: true
+    frequency: daily
+    url: "https://www.gdeltproject.org"
+    notes: Phase 3.
+
+  - id: google_trends
+    name: Google Trends
+    owner: Google
+    access_method: check current official API status
+    licence_status: verify
+    personal_use: true
+    frequency: weekly
+    url: "https://trends.google.com"
+    notes: Terms restrict automated access; verify before building.
+
+  - id: reddit_api
+    name: Reddit official API
+    owner: Reddit
+    access_method: OAuth API (approval required)
+    licence_status: verify
+    personal_use: true
+    frequency: continuous
+    url: "https://www.reddit.com"
+    notes: Optional; decided after Phase 3 results.
+
+  - id: x_api
+    name: X (Twitter) API
+    owner: X Corp
+    access_method: paid API
+    licence_status: restricted
+    personal_use: false
+    frequency: continuous
+    url: "https://x.com"
+    notes: Deferred - cost too high for the project budget.
+
+  - id: hotcopper
+    name: HotCopper forums
+    owner: HotCopper
+    access_method: none authorised
+    licence_status: restricted
+    personal_use: false
+    frequency: continuous
+    url: "https://www.hotcopper.com.au"
+    notes: Scraping not permitted; would need a data licence.
