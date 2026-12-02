@@ -1,0 +1,14 @@
+SYNTHETIC TEST TABLE (not real RBA data)
+Title,Series one,Series two
+Description,Test series,Test series
+Frequency,Daily,Daily
+Type,Original,Original
+Units,Per cent,Index
+,,
+,,
+Source,RBA,RBA
+Publication date,03-Dec-2026,03-Dec-2026
+Series ID,TESTONE,TESTTWO
+01-Dec-2026,1.5,10.0
+02-Dec-2026,1.6,
+03-Dec-2026,1.7,12.0

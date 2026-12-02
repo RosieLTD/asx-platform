@@ -1,0 +1,15 @@
+# RBA statistical tables to download (CSV at rba.gov.au/statistics/tables/csv/<slug>-data.csv).
+# 'watch' lists series we expect to find; the connector warns if one is missing.
+tables:
+  - slug: f1.1
+    title: Interest rates and yields - money market - monthly
+    watch: [FIRMMCRT]
+  - slug: f11
+    title: Exchange rates - monthly
+    watch: [FXRUSD, FXRTWI]
+  - slug: f11.1
+    title: Exchange rates - daily
+    watch: [FXRUSD, FXRTWI]
+  - slug: i2
+    title: Commodity prices
+    watch: [GRCPAIAD]
