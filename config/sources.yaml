@@ -33,13 +33,13 @@ sources:
     notes: Free with attribution. Check copyright page at connector build.
 
   - id: prototype_prices
-    name: Prototype price source (Yahoo Finance or Stooq)
+    name: Prototype price source (Yahoo Finance chart data)
     owner: third party
     access_method: unofficial downloads
     licence_status: personal_use_only
     personal_use: true
     frequency: daily
-    url: "https://stooq.com"
+    url: "https://finance.yahoo.com"
     notes: Personal use only; replace with a licensed vendor if the evaluation (B-012) justifies it.
 
   - id: asic_short

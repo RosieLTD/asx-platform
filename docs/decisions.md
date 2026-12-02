@@ -9,3 +9,8 @@ ADR-014 (Phase 0) Plain pip and argparse used; uv, Typer and Polars arrive when 
         and older pinned versions had no ready-made packages.
 ADR-015 RBA series ids are namespaced as RBA:<TABLE>:<SERIESID> so daily and monthly tables never collide.
 ADR-016 release_ts is left empty for RBA data until the release-calendar capture (B-008) is built.
+ADR-017 Prototype prices come from the Yahoo Finance chart endpoint (personal use only). Stooq returned a web page, not data, so it is not used.
+        Daily history is requested in 5-year windows because one long request returns monthly data. Non-daily data is refused.
+ADR-018 Bar timestamps are converted to the Sydney trading date (not the UTC date).
+ADR-019 These are PRICE indices (no dividends). Sector returns exclude dividends until a vendor with accumulation indices is chosen (B-012).
+ADR-020 Run price updates after the ASX close (after 5pm Sydney) so the last bar is a final close.

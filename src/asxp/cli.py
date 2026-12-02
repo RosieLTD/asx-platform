@@ -1,8 +1,10 @@
-"""Command line: asxp init-db | ingest <source> | health | find <text> | show <series_id>"""
+"""Command line: asxp init-db | ingest <dummy|rba|prices> | health | find <text> | show <series_id> | price <id>"""
 import argparse
 import urllib.error
 
-from . import db, pipeline, rba, registry
+from . import db, pipeline, prices, rba, registry
+
+REGISTRY_IDS = {"rba": "rba_tables", "prices": "prototype_prices"}
 
 
 def cmd_init_db(args):
@@ -28,9 +30,33 @@ def _ingest_rba(con):
     return 1 if failures else 0
 
 
+def _ingest_prices(con):
+    failures = 0
+    for inst in prices.load_config():
+        iid = inst["instrument_id"]
+        try:
+            r = prices.ingest_instrument(con, inst)
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            failures += 1
+            print(f"FAILED {iid}: {e}")
+            continue
+        line = f"{iid:<5} {inst['name'][:34]:<34} {r['status']:<8}"
+        if r["status"] == "success":
+            line += (f" new={r['new_rows']:>6} total={r['total_rows']:>6} "
+                     f"{r['first_date']} to {r['last_date']} median_gap={r['median_gap']}d")
+        print(line)
+        for msg in r.get("issues", []):
+            print(f"      NOT LOADED: {msg}")
+        for msg in r.get("warnings", []):
+            print(f"      warning: {msg}")
+        if r["status"] == "failed":
+            failures += 1
+    return 1 if failures else 0
+
+
 def cmd_ingest(args):
     sources = registry.load_registry()
-    registry_id = "rba_tables" if args.source == "rba" else args.source
+    registry_id = REGISTRY_IDS.get(args.source, args.source)
     try:
         registry.require_ingestible(sources, registry_id)
     except (KeyError, PermissionError) as e:
@@ -43,6 +69,8 @@ def cmd_ingest(args):
         return 0
     if args.source == "rba":
         return _ingest_rba(con)
+    if args.source == "prices":
+        return _ingest_prices(con)
     print(f"No connector for '{args.source}' yet - it arrives in a later phase.")
     return 1
 
@@ -58,17 +86,26 @@ def cmd_health(args):
         problems.append("Database not found. Run: asxp init-db")
     else:
         con = db.connect()
+        db.init_db(con)
         tables = con.execute(
             "SELECT table_schema || '.' || table_name FROM information_schema.tables "
-            "WHERE table_schema IN ('meta','econ','mkt') ORDER BY 1"
+            "WHERE table_schema IN ('meta','ref','econ','mkt') ORDER BY 1"
         ).fetchall()
         print("Tables:", ", ".join(t[0] for t in tables))
         n_series = con.execute("SELECT count(*) FROM meta.series").fetchone()[0]
         n_obs = con.execute("SELECT count(*) FROM econ.observation").fetchone()[0]
         print(f"Series loaded: {n_series}   Observations (all vintages): {n_obs}")
+        cov = con.execute(
+            "SELECT instrument_id, count(*), min(trade_date), max(trade_date) "
+            "FROM mkt.price_daily GROUP BY 1 ORDER BY 1").fetchall()
+        print("Price coverage:")
+        for c in cov:
+            print(f"   {c[0]:<5} {c[1]:>6} rows  {c[2]} to {c[3]}")
+        if not cov:
+            print("   (none yet)")
         runs = con.execute(
             "SELECT source_id, status, rows_loaded, finished_ts "
-            "FROM meta.ingestion_run ORDER BY finished_ts DESC LIMIT 8"
+            "FROM meta.ingestion_run ORDER BY finished_ts DESC LIMIT 6"
         ).fetchall()
         print("Recent runs:")
         for r in runs:
@@ -118,19 +155,38 @@ def cmd_show(args):
     return 0
 
 
+def cmd_price(args):
+    con = db.connect()
+    info = con.execute(
+        "SELECT name FROM ref.instrument WHERE instrument_id = ?", [args.instrument_id]
+    ).fetchone()
+    if not info:
+        print("Unknown instrument. Try one of: AXJO AXEJ AXMJ AXNJ AXDJ AXSJ AXHJ AXFJ AXIJ AXTJ AXUJ AXPJ")
+        return 1
+    print(f"{args.instrument_id}: {info[0]} (price index, daily close)")
+    for d, c in con.execute(
+        "SELECT trade_date, close FROM mkt.price_daily WHERE instrument_id = ? "
+        "ORDER BY trade_date DESC LIMIT 5", [args.instrument_id]
+    ).fetchall():
+        print(f"  {d}  {c}")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="asxp")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("init-db", help="create the database and tables")
-    p = sub.add_parser("ingest", help="ingest a source (dummy, rba)")
+    p = sub.add_parser("ingest", help="ingest a source (dummy, rba, prices)")
     p.add_argument("source")
     sub.add_parser("health", help="check the platform is healthy")
     p = sub.add_parser("find", help="search loaded series by id or title")
     p.add_argument("text")
     p = sub.add_parser("show", help="show the latest values of a series")
     p.add_argument("series_id")
+    p = sub.add_parser("price", help="show the latest closes for an instrument")
+    p.add_argument("instrument_id")
     args = parser.parse_args(argv)
     return {
         "init-db": cmd_init_db, "ingest": cmd_ingest, "health": cmd_health,
-        "find": cmd_find, "show": cmd_show,
+        "find": cmd_find, "show": cmd_show, "price": cmd_price,
     }[args.command](args)

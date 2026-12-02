@@ -1,0 +1,63 @@
+# Instruments to load. yahoo_symbol is the code used by the prototype price source.
+# These are PRICE indices (no dividends).
+instruments:
+  - instrument_id: AXJO
+    yahoo_symbol: "^AXJO"
+    name: "S&P/ASX 200"
+    kind: index
+    sector: ""
+  - instrument_id: AXEJ
+    yahoo_symbol: "^AXEJ"
+    name: "S&P/ASX 200 Energy"
+    kind: sector
+    sector: Energy
+  - instrument_id: AXMJ
+    yahoo_symbol: "^AXMJ"
+    name: "S&P/ASX 200 Materials"
+    kind: sector
+    sector: Materials
+  - instrument_id: AXNJ
+    yahoo_symbol: "^AXNJ"
+    name: "S&P/ASX 200 Industrials"
+    kind: sector
+    sector: Industrials
+  - instrument_id: AXDJ
+    yahoo_symbol: "^AXDJ"
+    name: "S&P/ASX 200 Consumer Discretionary"
+    kind: sector
+    sector: Consumer Discretionary
+  - instrument_id: AXSJ
+    yahoo_symbol: "^AXSJ"
+    name: "S&P/ASX 200 Consumer Staples"
+    kind: sector
+    sector: Consumer Staples
+  - instrument_id: AXHJ
+    yahoo_symbol: "^AXHJ"
+    name: "S&P/ASX 200 Health Care"
+    kind: sector
+    sector: Health Care
+  - instrument_id: AXFJ
+    yahoo_symbol: "^AXFJ"
+    name: "S&P/ASX 200 Financials"
+    kind: sector
+    sector: Financials
+  - instrument_id: AXIJ
+    yahoo_symbol: "^AXIJ"
+    name: "S&P/ASX 200 Information Technology"
+    kind: sector
+    sector: Information Technology
+  - instrument_id: AXTJ
+    yahoo_symbol: "^AXTJ"
+    name: "S&P/ASX 200 Communication Services"
+    kind: sector
+    sector: Communication Services
+  - instrument_id: AXUJ
+    yahoo_symbol: "^AXUJ"
+    name: "S&P/ASX 200 Utilities"
+    kind: sector
+    sector: Utilities
+  - instrument_id: AXPJ
+    yahoo_symbol: "^AXPJ"
+    name: "S&P/ASX 200 A-REIT"
+    kind: sector
+    sector: A-REIT
