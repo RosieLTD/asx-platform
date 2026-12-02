@@ -161,3 +161,25 @@ def test_every_price_row_traces_to_a_raw_file(tmp_path, monkeypatch):
 def test_instrument_config_loads():
     items = prices.load_config()
     assert len(items) == 12 and items[0]["instrument_id"] == "AXJO"
+
+
+def test_http_400_is_treated_as_empty_window(monkeypatch):
+    import io
+    import urllib.error
+
+    def boom(req, timeout=60):
+        raise urllib.error.HTTPError(
+            "u", 400, "Bad Request", {},
+            io.BytesIO(b'{"chart":{"result":null,"error":{"code":"Bad Request"}}}'))
+
+    monkeypatch.setattr(prices.urllib.request, "urlopen", boom)
+    url, raw = prices.fetch_chunk("^X", date(1990, 1, 1), date(1994, 12, 31), sleep=no_sleep)
+    assert prices.parse_chart(raw) == []
+
+
+def test_prices_are_rounded_to_two_decimals():
+    body = {"chart": {"result": [{"timestamp": [stamp(date(2026, 1, 5))],
+            "indicators": {"quote": [{"open": [1.0], "high": [2.0], "low": [1.0],
+                                      "close": [9066.0996], "volume": [0]}]}}]}}
+    rows = prices.parse_chart(json.dumps(body).encode())
+    assert rows[0]["close"] == 9066.1

@@ -66,7 +66,10 @@ def fetch_chunk(symbol, start, end, timeout=60, retries=3, sleep=time.sleep):
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return url, r.read()
         except urllib.error.HTTPError as e:
-            if e.code == 404:  # no data in this window
+            if e.code in (400, 404):  # no data in this window (e.g. before the index existed)
+                body = e.read()
+                if body.lstrip().startswith(b"{"):
+                    return url, body
                 return url, b'{"chart":{"result":null,"error":{"code":"Not Found"}}}'
             if e.code in (429, 500, 502, 503, 504) and attempt < retries:
                 sleep(5 * (attempt + 1))
@@ -113,15 +116,15 @@ def parse_chart(raw):
         adj = adj_list[i] if i < len(adj_list) and adj_list[i] is not None else close
 
         def clean(x):  # indices often report 0 for open/high/low/volume
-            return None if x in (None, 0.0) else round(x, 4)
+            return None if x in (None, 0.0) else round(x, 2)
 
         rows.append({
             "trade_date": local_date(ts, tzname),
             "open": clean(_val(q, "open", i)),
             "high": clean(_val(q, "high", i)),
             "low": clean(_val(q, "low", i)),
-            "close": round(close, 4),
-            "adj_close": round(float(adj), 4),
+            "close": round(close, 2),
+            "adj_close": round(float(adj), 2),
             "volume": clean(_val(q, "volume", i)),
         })
     return rows
