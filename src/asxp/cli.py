@@ -273,6 +273,25 @@ def cmd_quality(args):
     return 1 if fails else 0
 
 
+def cmd_calendar(args):
+    from datetime import date
+
+    from asxp import release
+
+    cfg = release.load_release_config()
+    today = date.today()
+    print(f"Upcoming verified releases (next 90 days from {today}):")
+    rows = release.upcoming(cfg, today, 90)
+    for r in rows:
+        print(f"   {r['release']}  {r['dataset']:<8} reference {r['ref_period']}  {r['time']}")
+    if not rows:
+        print("   none on file - refresh config/release_calendar.yaml from the ABS release calendar")
+    print("Assumed availability (days after period end, conservative):")
+    for key, rule in cfg["rules"].items():
+        print(f"   {key:<10} {rule['lag_days']:>3} days   {rule.get('note', '')}")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="asxp")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -288,10 +307,11 @@ def main(argv=None):
     p.add_argument("instrument_id")
     sub.add_parser("checks", help="list unusual price moves and data freshness")
     sub.add_parser("quality", help="run formal data-quality checks")
+    sub.add_parser("calendar", help="show upcoming releases and assumed availability lags")
     sub.add_parser("dashboard", help="start the private dashboard")
     sub.add_parser("dictionary", help="write docs/data_dictionary.md from the database")
     args = parser.parse_args(argv)
     return {
         "init-db": cmd_init_db, "ingest": cmd_ingest, "health": cmd_health,
-        "find": cmd_find, "show": cmd_show, "price": cmd_price, "checks": cmd_checks, "quality": cmd_quality, "dashboard": cmd_dashboard, "dictionary": cmd_dictionary,
+        "find": cmd_find, "show": cmd_show, "price": cmd_price, "checks": cmd_checks, "calendar": cmd_calendar, "quality": cmd_quality, "dashboard": cmd_dashboard, "dictionary": cmd_dictionary,
     }[args.command](args)

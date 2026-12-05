@@ -1,0 +1,24 @@
+# Release timing (B-008). Two parts:
+#  1. rules: how many days after a period ends the data may reasonably be assumed public (deliberately conservative).
+#  2. verified_releases: exact future dates copied from the publisher's own calendar, with source and retrieval date.
+# Historical release dates are NOT stored: ABS history is revised data (ADR-022), so analysis uses
+# assumed_release() = period end + rule lag, which errs on the side of "not yet known".
+rules:
+  ABS:CPI:   {lag_days: 40, note: "Monthly CPI; seen 2026-27 lags of 25 to 37 days"}
+  ABS:CPI_Q: {lag_days: 40, note: "Quarterly CPI; published with the third monthly CPI of the quarter"}
+  ABS:LF:    {lag_days: 25, note: "Labour Force; seen 2026-27 lags of 17 to 21 days"}
+  ABS:WPI:   {lag_days: 60, note: "Wage Price Index; seen 2026-27 lag of 54 days"}
+  RBA:F1:    {lag_days: 1,  note: "Daily at 9.15 am (RBA Frequency of Statistical Releases)"}
+  RBA:F1.1:  {lag_days: 8,  note: "First business day of each month, 11.30 am"}
+  RBA:F11:   {lag_days: 5,  note: "Last business day of each month, 5.00 pm"}
+  RBA:F11.1: {lag_days: 1,  note: "Assumed to be the daily exchange rate table, daily at 5.00 pm (page does not name F11.1 explicitly)"}
+  RBA:I2:    {lag_days: 8,  note: "First business day of each month, 4.30 pm"}
+
+verified_releases:
+  - {dataset: "ABS:LF",  ref_period: "2026-11", release: 2026-12-17, time: "11:30 AEDT", retrieved: 2026-12-05, source: "https://www.abs.gov.au/release-calendar/future-releases/202612"}
+  - {dataset: "ABS:CPI", ref_period: "2026-11", release: 2027-01-06, time: "11:30 AEDT", retrieved: 2026-12-05, source: "https://www.abs.gov.au/release-calendar/future-releases/202701"}
+  - {dataset: "ABS:LF",  ref_period: "2026-12", release: 2027-01-21, time: "11:30 AEDT", retrieved: 2026-12-05, source: "https://www.abs.gov.au/release-calendar/future-releases/202701"}
+  - {dataset: "ABS:CPI", ref_period: "2026-12", release: 2027-01-27, time: "11:30 AEDT", retrieved: 2026-12-05, source: "https://www.abs.gov.au/release-calendar/future-releases/202701"}
+  - {dataset: "ABS:LF",  ref_period: "2027-01", release: 2027-02-19, time: "11:30 AEDT", retrieved: 2026-12-05, source: "https://www.abs.gov.au/release-calendar/future-releases/202702"}
+  - {dataset: "ABS:WPI", ref_period: "2026-12", release: 2027-02-23, time: "11:30 AEDT", retrieved: 2026-12-05, source: "https://www.abs.gov.au/release-calendar/future-releases/202702"}
+  - {dataset: "ABS:CPI", ref_period: "2027-01", release: 2027-02-25, time: "11:30 AEDT", retrieved: 2026-12-05, source: "https://www.abs.gov.au/release-calendar/future-releases/202702"}
