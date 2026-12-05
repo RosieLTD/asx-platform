@@ -292,6 +292,38 @@ def cmd_calendar(args):
     return 0
 
 
+def cmd_leadlag(args):
+    from datetime import date
+
+    from asxp import dashboard_data as dd, release, returns
+
+    con = db.connect()
+    cfg = release.load_release_config()
+    start = date(2013, 7, 26)  # earlier sector data is weekly (ADR-027)
+    obs = dd.load_series(con, args.series_id, date(1990, 1, 1))
+    if not obs:
+        print(f"No data for series {args.series_id}")
+        return 1
+    signal = returns.known_changes(obs, cfg, args.series_id)
+    bench = returns.monthly_returns(dd.load_prices(con, ["AXJO"], start)["AXJO"])
+    print(f"Signal: monthly change in {args.series_id}, counted from its assumed release date.")
+    print("Target: sector return relative to the ASX 200 in a later month (price index, no dividends).")
+    print(f"{'sector':<8}{'lag':>4}{'pairs':>7}{'corr':>8}   (rough 2-sigma bar)")
+    lags = list(range(1, args.max_lag + 1))
+    for iid, label in dd.load_instruments(con):
+        if iid == "AXJO":
+            continue
+        sec = returns.relative_returns(returns.monthly_returns(dd.load_prices(con, [iid], start)[iid]), bench)
+        for lag, n, c in returns.lead_lag(signal, sec, lags):
+            if c is None:
+                continue
+            bar = returns.rough_threshold(n)
+            mark = " *" if abs(c) > bar else ""
+            print(f"{label:<8}{lag:>4}{n:>7}{c:>+8.2f}   ({bar:.2f}){mark}")
+    print("* beyond the rough bar. With many sectors and lags tested, a few will pass by chance: treat as leads to test, not signals.")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="asxp")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -308,10 +340,13 @@ def main(argv=None):
     sub.add_parser("checks", help="list unusual price moves and data freshness")
     sub.add_parser("quality", help="run formal data-quality checks")
     sub.add_parser("calendar", help="show upcoming releases and assumed availability lags")
+    p = sub.add_parser("leadlag", help="correlate a macro series change with later sector returns")
+    p.add_argument("series_id")
+    p.add_argument("--max-lag", type=int, default=3)
     sub.add_parser("dashboard", help="start the private dashboard")
     sub.add_parser("dictionary", help="write docs/data_dictionary.md from the database")
     args = parser.parse_args(argv)
     return {
         "init-db": cmd_init_db, "ingest": cmd_ingest, "health": cmd_health,
-        "find": cmd_find, "show": cmd_show, "price": cmd_price, "checks": cmd_checks, "calendar": cmd_calendar, "quality": cmd_quality, "dashboard": cmd_dashboard, "dictionary": cmd_dictionary,
+        "find": cmd_find, "show": cmd_show, "price": cmd_price, "checks": cmd_checks, "leadlag": cmd_leadlag, "calendar": cmd_calendar, "quality": cmd_quality, "dashboard": cmd_dashboard, "dictionary": cmd_dictionary,
     }[args.command](args)

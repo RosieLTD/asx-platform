@@ -1,0 +1,57 @@
+from datetime import date
+
+import pytest
+
+from asxp import returns, release
+
+
+def test_month_key_roundtrip():
+    k = returns.month_key(date(2024, 3, 15))
+    assert returns.key_label(k) == "2024-03"
+    assert returns.month_key(date(2024, 4, 1)) == k + 1
+
+
+def test_monthly_returns_use_last_close_of_month():
+    pts = [(date(2024, 1, 10), 90.0), (date(2024, 1, 31), 100.0), (date(2024, 2, 15), 95.0), (date(2024, 2, 29), 110.0)]
+    r = returns.monthly_returns(pts)
+    assert list(r.values()) == [pytest.approx(0.10)]
+    assert returns.key_label(list(r)[0]) == "2024-02"
+
+
+def test_relative_returns():
+    sec, bench = {5: 0.10, 6: 0.0}, {5: 0.10}
+    assert returns.relative_returns(sec, bench) == {5: pytest.approx(0.0)}
+
+
+def test_pearson_edge_cases():
+    assert returns.pearson([1, 2], [1, 2]) is None
+    assert returns.pearson([1, 1, 1], [1, 2, 3]) is None
+    assert returns.pearson([1, 2, 3, 4], [2, 4, 6, 8]) == pytest.approx(1.0)
+    assert returns.pearson([1, 2, 3, 4], [8, 6, 4, 2]) == pytest.approx(-1.0)
+
+
+def test_lead_lag_finds_planted_one_month_lead():
+    signal = {m: float((m * 7) % 5) for m in range(100, 160)}
+    target = {m + 1: 2.0 * v for m, v in signal.items()}
+    out = dict((k, c) for k, n, c in returns.lead_lag(signal, target, [1, 2, 3]))
+    assert out[1] == pytest.approx(1.0)
+    assert abs(out[3]) < 0.9
+
+
+def test_lead_lag_rejects_zero_lag():
+    with pytest.raises(ValueError):
+        returns.lead_lag({1: 1.0}, {1: 1.0}, [0])
+
+
+def test_known_changes_wait_for_release_lag():
+    cfg = release.load_release_config()
+    obs = [(date(2026, 9, 30), 4.0), (date(2026, 10, 31), 4.3)]
+    out = returns.known_changes(obs, cfg, "ABS:LF:x")
+    # Oct 31 + 25 days = Nov 25 -> known in November, not October
+    assert list(out) == [returns.month_key(date(2026, 11, 25))]
+    assert list(out.values()) == [pytest.approx(0.3)]
+
+
+def test_rough_threshold():
+    assert returns.rough_threshold(100) == pytest.approx(0.2)
+    assert returns.rough_threshold(0) is None
