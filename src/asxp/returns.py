@@ -1,6 +1,6 @@
 """Monthly returns and lead-lag analysis (B-013). Pure functions, no database access."""
 from datetime import date
-from math import sqrt
+from math import atanh, erfc, sqrt
 
 from asxp import release
 
@@ -147,3 +147,35 @@ def split_corr_forward(signal, forward, h, split_key):
 def effective_bar(n, h):
     """Rough 2-sigma bar, shrinking n by h because h-month forward windows overlap."""
     return rough_threshold(max(n // h, 1))
+
+
+def fisher_diff_p(r1, n1, r2, n2):
+    """Two-sided p-value that two correlations differ (Fisher z test). None if not computable."""
+    if r1 is None or r2 is None or n1 <= 3 or n2 <= 3 or abs(r1) >= 1 or abs(r2) >= 1:
+        return None
+    z = (atanh(r1) - atanh(r2)) / sqrt(1 / (n1 - 3) + 1 / (n2 - 3))
+    return erfc(abs(z) / sqrt(2))
+
+
+def rolling_corr(signal, forward, window, min_n=20):
+    """[(end_month_key, corr)] using pairs whose signal month lies in the last `window` months."""
+    keys = sorted(m for m in signal if m in forward)
+    out = []
+    for end in range(keys[0] + window - 1, keys[-1] + 1) if keys else []:
+        grp = [m for m in keys if end - window < m <= end]
+        if len(grp) >= min_n:
+            c = pearson([signal[m] for m in grp], [forward[m] for m in grp])
+            if c is not None:
+                out.append((end, c))
+    return out
+
+
+def pair_pre_post(signal, forward, split_key):
+    """(n_pre, corr_pre, n_post, corr_post) with no gap; descriptive, not a forecast test."""
+    pre = [m for m in signal if m in forward and m < split_key]
+    post = [m for m in signal if m in forward and m >= split_key]
+    out = []
+    for g in (pre, post):
+        out.append(len(g))
+        out.append(pearson([signal[m] for m in g], [forward[m] for m in g]))
+    return out[0], out[1], out[2], out[3]

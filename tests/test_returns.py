@@ -90,3 +90,25 @@ def test_split_corr_forward_leaves_no_overlap():
     ntr, ctr, nte, cte = returns.split_corr_forward(signal, forward, 3, 130)
     assert all(m + 3 < 130 for m in range(100, 100 + ntr))
     assert ntr == 27 and nte == 31 and ctr == pytest.approx(1.0) and cte == pytest.approx(1.0)
+
+
+def test_fisher_diff_p():
+    assert returns.fisher_diff_p(0.5, 100, 0.5, 100) == pytest.approx(1.0)
+    assert returns.fisher_diff_p(0.6, 100, -0.2, 100) < 0.001
+    assert returns.fisher_diff_p(None, 100, 0.1, 100) is None
+    assert returns.fisher_diff_p(0.5, 3, 0.1, 50) is None
+
+
+def test_rolling_corr_detects_a_regime_change():
+    signal = {m: float((m * 3) % 7) for m in range(100, 220)}
+    forward = {m: (signal[m] if m < 160 else -signal[m]) for m in signal}
+    roll = dict(returns.rolling_corr(signal, forward, 36))
+    assert roll[140] == pytest.approx(1.0) and roll[210] == pytest.approx(-1.0)
+    assert roll[160] is not None and -1.0 < roll[160] < 1.0
+
+
+def test_pair_pre_post_split():
+    signal = {m: float(m % 4) for m in range(100, 140)}
+    forward = {m: signal[m] for m in signal}
+    n1, c1, n2, c2 = returns.pair_pre_post(signal, forward, 120)
+    assert (n1, n2) == (20, 20) and c1 == pytest.approx(1.0) and c2 == pytest.approx(1.0)

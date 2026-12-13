@@ -430,6 +430,54 @@ def cmd_theory(args):
     return 0
 
 
+def cmd_regime(args):
+    from datetime import date
+
+    import yaml
+
+    from asxp import dashboard_data as dd, release, returns
+
+    with open("config/theory_pairs.yaml", "r", encoding="utf-8") as f:
+        spec = yaml.safe_load(f)
+    con = db.connect()
+    cfg = release.load_release_config()
+    start = date(2013, 7, 26)
+    bench = returns.monthly_returns(dd.load_prices(con, ["AXJO"], start)["AXJO"])
+    labels = {label: iid for iid, label in dd.load_instruments(con) if iid != "AXJO"}
+    split_key = returns.month_key(date(2021, 8, 1))  # chosen AFTER seeing the first theory result: post-hoc
+    w, h = 3, 3  # one fixed combination for every pair, to limit the number of comparisons
+    print(f"Regime check, signal window {w}m -> {h}m forward relative return. Split {returns.key_label(split_key)} "
+          "(post-hoc, chosen after seeing results). Rolling window 36 months.")
+    print(f"{'pair':<44}{'pre':>14}{'post':>14}  {'p(diff)':>8}  rolling: share with expected sign / range")
+    sig_cache = {}
+    differs = 0
+    for pair in spec["pairs"]:
+        sid = pair["series"]
+        if sid not in sig_cache:
+            obs = dd.load_series(con, sid, date(1990, 1, 1))
+            if sid.startswith("RBA:F1:"):
+                obs = returns.month_last(obs)
+            sig_cache[sid] = returns.known_changes(obs, cfg, sid, pct=pair["pct"])
+        iid = labels[pair["sector"]]
+        rel = returns.relative_returns(returns.monthly_returns(dd.load_prices(con, [iid], start)[iid]), bench)
+        signal = returns.trailing_sum(sig_cache[sid], w)
+        fwd = returns.forward_returns(rel, h)
+        n1, c1, n2, c2 = returns.pair_pre_post(signal, fwd, split_key)
+        pv = returns.fisher_diff_p(c1, max(n1 // h, 4), c2, max(n2 // h, 4))
+        roll = returns.rolling_corr(signal, fwd, 36)
+        share = (sum(1 for _e, c in roll if c * pair["sign"] > 0) / len(roll)) if roll else None
+        rng = f"{min(c for _e, c in roll):+.2f} to {max(c for _e, c in roll):+.2f}" if roll else "n/a"
+        name = f"{pair['name'][:18]} -> {pair['sector'][:18]} ({'+' if pair['sign'] > 0 else '-'})"
+        f1 = "n/a" if c1 is None else f"{c1:+.2f} (n={n1})"
+        f2 = "n/a" if c2 is None else f"{c2:+.2f} (n={n2})"
+        ps = "n/a" if pv is None else f"{pv:.3f}"
+        differs += pv is not None and pv < 0.05
+        print(f"{name:<44}{f1:>14}{f2:>14}  {ps:>8}  {'n/a' if share is None else f'{share:.0%}'} / {rng}")
+    print(f"{differs} of {len(spec['pairs'])} pairs differ before vs after at p<0.05 "
+          f"(about {len(spec['pairs']) * 0.05:.1f} expected by chance). Forward windows overlap, so p-values are rough.")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="asxp")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -453,10 +501,11 @@ def main(argv=None):
     p.add_argument("--max-lag", type=int, default=3)
     p.add_argument("--train-share", type=float, default=0.6)
     sub.add_parser("theory", help="test pre-registered theory-led macro and sector pairs")
+    sub.add_parser("regime", help="check whether theory-pair relationships change over time")
     sub.add_parser("dashboard", help="start the private dashboard")
     sub.add_parser("dictionary", help="write docs/data_dictionary.md from the database")
     args = parser.parse_args(argv)
     return {
         "init-db": cmd_init_db, "ingest": cmd_ingest, "health": cmd_health,
-        "find": cmd_find, "show": cmd_show, "price": cmd_price, "checks": cmd_checks, "theory": cmd_theory, "scan": cmd_scan, "leadlag": cmd_leadlag, "calendar": cmd_calendar, "quality": cmd_quality, "dashboard": cmd_dashboard, "dictionary": cmd_dictionary,
+        "find": cmd_find, "show": cmd_show, "price": cmd_price, "checks": cmd_checks, "regime": cmd_regime, "theory": cmd_theory, "scan": cmd_scan, "leadlag": cmd_leadlag, "calendar": cmd_calendar, "quality": cmd_quality, "dashboard": cmd_dashboard, "dictionary": cmd_dictionary,
     }[args.command](args)
