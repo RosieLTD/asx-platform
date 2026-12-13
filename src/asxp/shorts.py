@@ -12,13 +12,16 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 SOURCE_ID = "asic_short"
 URL = "https://download.asic.gov.au/short-selling/RR{ymd}-001-SSDailyAggShortPos.csv"
 USER_AGENT = "Mozilla/5.0 (asx-platform personal research)"
-DEFAULT_START = date(2018, 1, 1)
+DEFAULT_START = date(2020, 1, 1)
+WORKERS = 6   # parallel downloads (ASIC is a public server: keep this small)
+BATCH = 24
 RECENT_RETRY_DAYS = 12  # recent days with no file may simply not be published yet
 
 
@@ -81,8 +84,17 @@ def parse_csv(raw, d):
     return rows
 
 
+def _safe(fetcher, d):
+    """Run a fetch and return (url, raw, error) so one failure does not discard the rest of the batch."""
+    try:
+        url, raw = fetcher(d)
+        return url, raw, None
+    except Exception as e:  # noqa: BLE001
+        return None, None, e
+
+
 def ingest_range(con, start=DEFAULT_START, end=None, data_dir="data", fetcher=fetch_day,
-                 sleep=time.sleep, pause=0.25, today=None, now=None):
+                 sleep=time.sleep, pause=0.5, today=None, now=None):
     """Download and load every weekday in start..end that is not already loaded. Safe to re-run."""
     today = today or datetime.now(timezone.utc).date()
     end = end or today
@@ -95,18 +107,25 @@ def ingest_range(con, start=DEFAULT_START, end=None, data_dir="data", fetcher=fe
     started = (now or datetime.now(timezone.utc)).replace(tzinfo=None)
     new_days = new_rows = fetched = 0
     status, error = "success", None
+    todo = []
+    for d in weekdays(start, end):
+        recent = (today - d).days <= RECENT_RETRY_DAYS
+        if d in have or (d.isoformat() in missing and not recent):
+            continue
+        todo.append(d)
     try:
-        for d in weekdays(start, end):
-            iso = d.isoformat()
-            recent = (today - d).days <= RECENT_RETRY_DAYS
-            if d in have or (iso in missing and not recent):
-                continue
-            url, raw = fetcher(d)
-            fetched += 1
-            if raw is None:
-                if not recent:
-                    missing.add(iso)
-            else:
+        for i in range(0, len(todo), BATCH):
+            batch = todo[i:i + BATCH]
+            with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+                results = list(pool.map(lambda d: _safe(fetcher, d), batch))  # parallel downloads, ordered loading
+            for d, (_url, raw, err) in zip(batch, results):
+                if err is not None:
+                    raise err  # days before this one in the batch are already loaded
+                fetched += 1
+                if raw is None:
+                    if (today - d).days > RECENT_RETRY_DAYS:
+                        missing.add(d.isoformat())
+                    continue
                 rows = parse_csv(raw, d)
                 (raw_dir / f"RR{d.strftime('%Y%m%d')}.csv").write_bytes(raw)
                 con.executemany(
@@ -115,6 +134,7 @@ def ingest_range(con, start=DEFAULT_START, end=None, data_dir="data", fetcher=fe
                       r["total_in_issue"], r["pct_short"], SOURCE_ID, run_id] for r in rows])
                 new_days += 1
                 new_rows += len(rows)
+            missing_path.write_text("\n".join(sorted(missing)) + "\n")  # progress survives an interruption
             if pause:
                 sleep(pause)
     except Exception as e:  # keep what we have; record the failure
