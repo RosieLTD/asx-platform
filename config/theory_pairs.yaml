@@ -1,0 +1,17 @@
+# Theory-led hypotheses, written BEFORE looking at any results (pre-registered 2026-12-13).
+# sign: +1 means the sector is expected to outperform the ASX 200 after the macro series rises, -1 the opposite.
+# Do not edit pairs after seeing results; add new pairs as new entries with a later date instead.
+registered: 2026-12-13
+pairs:
+  - {series: "RBA:I2:GRCPAIAD", name: "RBA commodity index", pct: true, sector: "Materials", sign: 1, why: "Higher commodity prices lift miners' revenue"}
+  - {series: "RBA:I2:GRCPAIAD", name: "RBA commodity index", pct: true, sector: "Energy", sign: 1, why: "Energy prices are a large part of the index"}
+  - {series: "RBA:F11:FXRUSD", name: "AUD/USD", pct: true, sector: "Materials", sign: -1, why: "A stronger AUD cuts the AUD value of USD-priced exports"}
+  - {series: "RBA:F11:FXRUSD", name: "AUD/USD", pct: true, sector: "Health Care", sign: -1, why: "Large offshore earnings are worth less in AUD when the AUD is strong"}
+  - {series: "RBA:F1:FIRMMCRTD", name: "RBA cash rate", pct: false, sector: "Financials", sign: 1, why: "Higher rates can widen bank margins (contested: credit risk offsets)"}
+  - {series: "RBA:F1:FIRMMCRTD", name: "RBA cash rate", pct: false, sector: "A-REIT", sign: -1, why: "Higher rates raise funding costs and lower property valuations"}
+  - {series: "RBA:F1:FIRMMCRTD", name: "RBA cash rate", pct: false, sector: "Utilities", sign: -1, why: "Bond-proxy sector; higher rates lower valuations"}
+  - {series: "RBA:F1:FIRMMCRTD", name: "RBA cash rate", pct: false, sector: "Consumer Discretionary", sign: -1, why: "Higher mortgage costs squeeze discretionary spending"}
+  - {series: "RBA:F1:FIRMMCRTD", name: "RBA cash rate", pct: false, sector: "Information Technology", sign: -1, why: "Long-duration growth stocks are sensitive to discount rates"}
+  - {series: "ABS:LF:M13.3.1599.20.AUS.M", name: "Unemployment rate", pct: false, sector: "Consumer Discretionary", sign: -1, why: "Rising unemployment cuts discretionary spending"}
+  - {series: "ABS:LF:M13.3.1599.20.AUS.M", name: "Unemployment rate", pct: false, sector: "Financials", sign: -1, why: "Rising unemployment raises loan losses"}
+  - {series: "ABS:CPI_Q:1.999902.20.50.Q", name: "CPI trimmed mean", pct: true, sector: "A-REIT", sign: -1, why: "Higher core inflation raises expected rates"}

@@ -71,3 +71,22 @@ def test_split_corr_separates_train_and_test():
     ntr, ctr, nte, cte = returns.split_corr(signal, target, 1, 160)
     assert ntr + nte == 100 and ntr == 59 and nte == 41
     assert ctr == pytest.approx(1.0) and cte == pytest.approx(1.0)
+
+
+def test_forward_returns_compound_and_need_full_window():
+    monthly = {10: 0.10, 11: 0.10, 12: 0.0}
+    f = returns.forward_returns(monthly, 2)
+    assert f == {9: pytest.approx(0.21), 10: pytest.approx(0.10)}
+
+
+def test_trailing_sum_windows():
+    assert returns.trailing_sum({5: 1.0, 6: 2.0, 8: 4.0}, 3) == {5: 1.0, 6: 3.0, 8: 6.0}
+    assert returns.trailing_sum({5: 1.0}, 1) == {5: 1.0}
+
+
+def test_split_corr_forward_leaves_no_overlap():
+    signal = {m: float(m % 5) for m in range(100, 160)}
+    forward = {m: 2.0 * signal[m] for m in signal}
+    ntr, ctr, nte, cte = returns.split_corr_forward(signal, forward, 3, 130)
+    assert all(m + 3 < 130 for m in range(100, 100 + ntr))
+    assert ntr == 27 and nte == 31 and ctr == pytest.approx(1.0) and cte == pytest.approx(1.0)

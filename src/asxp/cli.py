@@ -378,6 +378,58 @@ def cmd_scan(args):
     return 0
 
 
+def cmd_theory(args):
+    from datetime import date
+
+    import yaml
+
+    from asxp import dashboard_data as dd, release, returns
+
+    with open("config/theory_pairs.yaml", "r", encoding="utf-8") as f:
+        spec = yaml.safe_load(f)
+    con = db.connect()
+    cfg = release.load_release_config()
+    start = date(2013, 7, 26)
+    bench = returns.monthly_returns(dd.load_prices(con, ["AXJO"], start)["AXJO"])
+    labels = {label: iid for iid, label in dd.load_instruments(con) if iid != "AXJO"}
+    months = sorted(bench)
+    split_key = months[int(len(months) * 0.6)]
+    print(f"Pre-registered {spec['registered']}. Train before {returns.key_label(split_key)}, test after. "
+          "Expected sign fixed in advance.")
+    combos = [(1, 1), (1, 3), (3, 3), (3, 6)]  # (signal window months, forward horizon months)
+    n_tests = supported = reversed_ = 0
+    sig_cache = {}
+    for pair in spec["pairs"]:
+        sid = pair["series"]
+        if sid not in sig_cache:
+            obs = dd.load_series(con, sid, date(1990, 1, 1))
+            if sid.startswith("RBA:F1:"):
+                obs = returns.month_last(obs)
+            sig_cache[sid] = returns.known_changes(obs, cfg, sid, pct=pair["pct"])
+        iid = labels[pair["sector"]]
+        rel = returns.relative_returns(returns.monthly_returns(dd.load_prices(con, [iid], start)[iid]), bench)
+        for w, h in combos:
+            signal = returns.trailing_sum(sig_cache[sid], w)
+            fwd = returns.forward_returns(rel, h)
+            ntr, ctr, nte, cte = returns.split_corr_forward(signal, fwd, h, split_key)
+            if ctr is None or cte is None:
+                continue
+            n_tests += 1
+            sign = pair["sign"]
+            ok_train = ctr * sign > 0 and abs(ctr) > returns.effective_bar(ntr, h)
+            ok_test = cte * sign > 0 and abs(cte) > returns.effective_bar(nte, h)
+            flip = cte * sign < 0 and abs(cte) > returns.effective_bar(nte, h)
+            verdict = "SUPPORTED" if (ok_train and ok_test) else ("reversed in test" if flip else "")
+            supported += verdict == "SUPPORTED"
+            reversed_ += verdict == "reversed in test"
+            print(f"{pair['name'][:20]:<20} {pair['sector'][:22]:<22} {'+' if sign > 0 else '-'} win{w} fwd{h}  "
+                  f"train {ctr:+.2f} (n={ntr})  test {cte:+.2f} (n={nte})  {verdict}")
+    print(f"TOTAL {n_tests} tests; supported in both periods: {supported}; reversed in test: {reversed_}.")
+    print("Overlapping forward windows make samples smaller than they look; the bar already allows for this roughly. "
+          "Supported pairs need a proper model test, not a trade.")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="asxp")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -400,10 +452,11 @@ def main(argv=None):
     p = sub.add_parser("scan", help="scan all macro series against sector returns with a train/test split")
     p.add_argument("--max-lag", type=int, default=3)
     p.add_argument("--train-share", type=float, default=0.6)
+    sub.add_parser("theory", help="test pre-registered theory-led macro and sector pairs")
     sub.add_parser("dashboard", help="start the private dashboard")
     sub.add_parser("dictionary", help="write docs/data_dictionary.md from the database")
     args = parser.parse_args(argv)
     return {
         "init-db": cmd_init_db, "ingest": cmd_ingest, "health": cmd_health,
-        "find": cmd_find, "show": cmd_show, "price": cmd_price, "checks": cmd_checks, "scan": cmd_scan, "leadlag": cmd_leadlag, "calendar": cmd_calendar, "quality": cmd_quality, "dashboard": cmd_dashboard, "dictionary": cmd_dictionary,
+        "find": cmd_find, "show": cmd_show, "price": cmd_price, "checks": cmd_checks, "theory": cmd_theory, "scan": cmd_scan, "leadlag": cmd_leadlag, "calendar": cmd_calendar, "quality": cmd_quality, "dashboard": cmd_dashboard, "dictionary": cmd_dictionary,
     }[args.command](args)

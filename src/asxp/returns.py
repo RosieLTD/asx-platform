@@ -107,3 +107,43 @@ def split_corr(signal, target, lag, split_key):
         out.append(len(group))
         out.append(pearson([signal[m] for m in group], [target[m + lag] for m in group]))
     return out[0], out[1], out[2], out[3]
+
+
+def trailing_sum(signal, window):
+    """Sum of the signal over the last `window` months (missing months count as zero change)."""
+    if window == 1:
+        return dict(signal)
+    return {m: sum(signal.get(m - i, 0.0) for i in range(window)) for m in signal}
+
+
+def forward_returns(monthly, h):
+    """{m: compounded return over months m+1 .. m+h}, only where all h months exist."""
+    out = {}
+    for m in monthly:
+        base = m - 1
+        if all(base + i in monthly for i in range(1, h + 1)):
+            growth = 1.0
+            for i in range(1, h + 1):
+                growth *= 1 + monthly[base + i]
+            out[base] = growth - 1
+    return out
+
+
+def split_corr_forward(signal, forward, h, split_key):
+    """Train/test correlation of a signal with the h-month return that follows it.
+
+    Training pairs must have their whole return window before the split; test pairs start at or after it.
+    Returns (n_train, corr_train, n_test, corr_test).
+    """
+    train = [m for m in signal if m in forward and m + h < split_key]
+    test = [m for m in signal if m in forward and m + 1 >= split_key]
+    out = []
+    for group in (train, test):
+        out.append(len(group))
+        out.append(pearson([signal[m] for m in group], [forward[m] for m in group]))
+    return out[0], out[1], out[2], out[3]
+
+
+def effective_bar(n, h):
+    """Rough 2-sigma bar, shrinking n by h because h-month forward windows overlap."""
+    return rough_threshold(max(n // h, 1))
