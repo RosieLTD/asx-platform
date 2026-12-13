@@ -4,7 +4,7 @@ import urllib.error
 
 from . import abs_api, db, pipeline, prices, rba, registry
 
-REGISTRY_IDS = {"rba": "rba_tables", "prices": "prototype_prices", "abs": "abs_data_api"}
+REGISTRY_IDS = {"rba": "rba_tables", "prices": "prototype_prices", "abs": "abs_data_api", "shorts": "asic_short"}
 
 
 def cmd_init_db(args):
@@ -52,6 +52,20 @@ def _ingest_prices(con):
         if r["status"] == "failed":
             failures += 1
     return 1 if failures else 0
+
+
+def _ingest_shorts(con, start):
+    from datetime import date
+
+    from asxp import shorts
+
+    first = date.fromisoformat(start) if start else shorts.DEFAULT_START
+    r = shorts.ingest_range(con, start=first)
+    print(f"ASIC short positions: {r['status']}  days fetched {r['days_fetched']}  "
+          f"new days {r['new_days']}  new rows {r['new_rows']}")
+    if r["error"]:
+        print(f"      stopped early: {r['error']}  (re-run to continue)")
+    return 0 if r["status"] == "success" else 1
 
 
 def _ingest_abs(con):
@@ -115,6 +129,8 @@ def cmd_ingest(args):
         return _ingest_prices(con)
     if args.source == "abs":
         return _ingest_abs(con)
+    if args.source == "shorts":
+        return _ingest_shorts(con, getattr(args, "start", None))
     print(f"No connector for '{args.source}' yet - it arrives in a later phase.")
     return 1
 
@@ -478,12 +494,53 @@ def cmd_regime(args):
     return 0
 
 
+def cmd_shorts(args):
+    from datetime import date
+
+    from asxp import dashboard_data as dd, release, returns, shorts
+
+    con = db.connect()
+    ratio = shorts.market_ratio(con)
+    if not ratio:
+        print("No short position data loaded. Run: asxp ingest shorts")
+        return 1
+    print(f"Short positions: {len(ratio)} reporting days, {ratio[0][0]} to {ratio[-1][0]}; "
+          f"{ratio[-1][3]} products on the last day.")
+    print(f"Latest market-wide short ratio {ratio[-1][1] * 100:.2f}% of shares on issue "
+          f"(equal-weighted product average {ratio[-1][2] * 100:.2f}%).")
+    # pre-registered (ADR-036): a rise in the market-wide short ratio is expected to precede weaker ASX 200 returns
+    cfg = release.load_release_config()
+    obs = returns.month_last([(d, r) for d, r, _e, _n in ratio])
+    signal = returns.known_changes(obs, cfg, "ASIC:SHORT:MKT", pct=False)
+    start = ratio[0][0]
+    bench = returns.monthly_returns(dd.load_prices(con, ["AXJO"], start)["AXJO"])
+    months = sorted(set(bench) & set(signal)) or sorted(bench)
+    split_key = months[int(len(months) * 0.6)]
+    print(f"Months {returns.key_label(months[0])} to {returns.key_label(months[-1])}; train before "
+          f"{returns.key_label(split_key)}, test after. Expected sign: negative.")
+    n_ok = 0
+    for w, h in [(1, 1), (1, 3), (3, 3)]:
+        sig = returns.trailing_sum(signal, w)
+        fwd = returns.forward_returns(bench, h)
+        ntr, ctr, nte, cte = returns.split_corr_forward(sig, fwd, h, split_key)
+        if ctr is None or cte is None:
+            print(f"win{w} fwd{h}: not enough data")
+            continue
+        ok = (ctr < 0 and abs(ctr) > returns.effective_bar(ntr, h)
+              and cte < 0 and abs(cte) > returns.effective_bar(nte, h))
+        n_ok += ok
+        print(f"win{w} fwd{h}  train {ctr:+.2f} (n={ntr})  test {cte:+.2f} (n={nte})  {'SUPPORTED' if ok else ''}")
+    print(f"{n_ok} of 3 supported in both periods. Small sample (a few years of monthly data): treat as a first look.")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="asxp")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("init-db", help="create the database and tables")
-    p = sub.add_parser("ingest", help="ingest a source (dummy, rba, prices, abs)")
+    p = sub.add_parser("ingest", help="ingest a source (dummy, rba, prices, abs, shorts)")
     p.add_argument("source")
+    p.add_argument("--start", default=None, help="first date for shorts, YYYY-MM-DD")
     sub.add_parser("health", help="check the platform is healthy")
     p = sub.add_parser("find", help="search loaded series by id or title")
     p.add_argument("text")
@@ -502,10 +559,11 @@ def main(argv=None):
     p.add_argument("--train-share", type=float, default=0.6)
     sub.add_parser("theory", help="test pre-registered theory-led macro and sector pairs")
     sub.add_parser("regime", help="check whether theory-pair relationships change over time")
+    sub.add_parser("shorts", help="summarise ASIC short positions and run the pre-registered market test")
     sub.add_parser("dashboard", help="start the private dashboard")
     sub.add_parser("dictionary", help="write docs/data_dictionary.md from the database")
     args = parser.parse_args(argv)
     return {
         "init-db": cmd_init_db, "ingest": cmd_ingest, "health": cmd_health,
-        "find": cmd_find, "show": cmd_show, "price": cmd_price, "checks": cmd_checks, "regime": cmd_regime, "theory": cmd_theory, "scan": cmd_scan, "leadlag": cmd_leadlag, "calendar": cmd_calendar, "quality": cmd_quality, "dashboard": cmd_dashboard, "dictionary": cmd_dictionary,
+        "find": cmd_find, "show": cmd_show, "price": cmd_price, "checks": cmd_checks, "shorts": cmd_shorts, "regime": cmd_regime, "theory": cmd_theory, "scan": cmd_scan, "leadlag": cmd_leadlag, "calendar": cmd_calendar, "quality": cmd_quality, "dashboard": cmd_dashboard, "dictionary": cmd_dictionary,
     }[args.command](args)

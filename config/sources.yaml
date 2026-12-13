@@ -46,11 +46,11 @@ sources:
     name: ASIC short position reports
     owner: ASIC
     access_method: CSV downloads
-    licence_status: open
+    licence_status: personal_use_only
     personal_use: true
     frequency: daily
     url: "https://asic.gov.au"
-    notes: Open government data. Verify terms at connector build.
+    notes: ASIC owns the copyright; used here for private research only and not republished. Aggregated daily short positions per product, published T+4; CSV at download.asic.gov.au/short-selling/RR<YYYYMMDD>-001-SSDailyAggShortPos.csv.
 
   - id: gdelt
     name: GDELT news tone

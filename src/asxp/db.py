@@ -30,6 +30,11 @@ DDL = [
         low DOUBLE, close DOUBLE, adj_close DOUBLE, volume DOUBLE,
         source_id VARCHAR, run_id VARCHAR,
         PRIMARY KEY (instrument_id, trade_date, source_id))""",
+    """CREATE TABLE IF NOT EXISTS mkt.short_position_daily (
+        position_date DATE, product_code VARCHAR, product VARCHAR,
+        short_positions DOUBLE, total_in_issue DOUBLE, pct_short DOUBLE,
+        source_id VARCHAR, run_id VARCHAR,
+        PRIMARY KEY (position_date, product_code))""",
 ]
 
 

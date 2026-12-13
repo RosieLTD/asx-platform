@@ -12,6 +12,7 @@ rules:
   RBA:F1.1:  {lag_days: 8,  note: "First business day of each month, 11.30 am"}
   RBA:F11:   {lag_days: 5,  note: "Last business day of each month, 5.00 pm"}
   RBA:F11.1: {lag_days: 1,  note: "Assumed to be the daily exchange rate table, daily at 5.00 pm (page does not name F11.1 explicitly)"}
+  ASIC:SHORT: {lag_days: 8, note: "ASIC publishes aggregate short positions four days after the reporting day (T+4); 8 calendar days covers weekends and holidays"}
   RBA:I2:    {lag_days: 8,  note: "First business day of each month, 4.30 pm"}
 
 verified_releases:
