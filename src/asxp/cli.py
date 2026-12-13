@@ -324,6 +324,61 @@ def cmd_leadlag(args):
     return 0
 
 
+def cmd_scan(args):
+    from datetime import date
+
+    from asxp import dashboard_data as dd, release, returns
+
+    con = db.connect()
+    cfg = release.load_release_config()
+    start = date(2013, 7, 26)  # earlier sector data is weekly (ADR-027)
+    bench = returns.monthly_returns(dd.load_prices(con, ["AXJO"], start)["AXJO"])
+    sectors = {}
+    for iid, label in dd.load_instruments(con):
+        if iid != "AXJO":
+            sectors[label] = returns.relative_returns(
+                returns.monthly_returns(dd.load_prices(con, [iid], start)[iid]), bench)
+    months = sorted(bench)
+    split_key = months[int(len(months) * args.train_share)]
+    print(f"Months {returns.key_label(months[0])} to {returns.key_label(months[-1])}; "
+          f"train before {returns.key_label(split_key)}, test from then on.")
+    print("Signal = change in the macro series counted from its assumed release date; target = sector return vs ASX 200 "
+          "k months later.")
+    lags = list(range(1, args.max_lag + 1))
+    held = []
+    total_tests = total_sig = total_held = 0
+    for label, sid in dd.MACRO_CHOICES.items():
+        obs = dd.load_series(con, sid, date(1990, 1, 1))
+        if not obs:
+            continue
+        if sid.startswith(("RBA:F1:", "RBA:F11.1:")):
+            obs = returns.month_last(obs)
+        pct = sid.startswith(("RBA:F11.1:", "RBA:I2:"))
+        signal = returns.known_changes(obs, cfg, sid, pct=pct)
+        tests = sig = kept = 0
+        for sec, target in sectors.items():
+            for lag in lags:
+                ntr, ctr, nte, cte = returns.split_corr(signal, target, lag, split_key)
+                if ctr is None or cte is None:
+                    continue
+                tests += 1
+                if abs(ctr) > returns.rough_threshold(ntr):
+                    sig += 1
+                    if ctr * cte > 0 and abs(cte) > returns.rough_threshold(nte):
+                        kept += 1
+                        held.append((abs(cte), label, sec, lag, ctr, cte, ntr, nte))
+        total_tests += tests
+        total_sig += sig
+        total_held += kept
+        print(f"{label[:44]:<45} tests {tests:>3}  strong in train {sig:>2}  still strong in test {kept:>2}")
+    print(f"TOTAL tests {total_tests}; strong in train {total_sig} (about {total_tests * 0.05:.0f} expected by chance); "
+          f"held up in test {total_held}.")
+    for _a, label, sec, lag, ctr, cte, ntr, nte in sorted(held, reverse=True)[:10]:
+        print(f"   {label[:30]:<30} {sec:<24} lag {lag}  train {ctr:+.2f} (n={ntr})  test {cte:+.2f} (n={nte})")
+    print("Held-up pairs are leads worth a proper model test, not trading signals: costs, revisions and many comparisons remain.")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="asxp")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -343,10 +398,13 @@ def main(argv=None):
     p = sub.add_parser("leadlag", help="correlate a macro series change with later sector returns")
     p.add_argument("series_id")
     p.add_argument("--max-lag", type=int, default=3)
+    p = sub.add_parser("scan", help="scan all macro series against sector returns with a train/test split")
+    p.add_argument("--max-lag", type=int, default=3)
+    p.add_argument("--train-share", type=float, default=0.6)
     sub.add_parser("dashboard", help="start the private dashboard")
     sub.add_parser("dictionary", help="write docs/data_dictionary.md from the database")
     args = parser.parse_args(argv)
     return {
         "init-db": cmd_init_db, "ingest": cmd_ingest, "health": cmd_health,
-        "find": cmd_find, "show": cmd_show, "price": cmd_price, "checks": cmd_checks, "leadlag": cmd_leadlag, "calendar": cmd_calendar, "quality": cmd_quality, "dashboard": cmd_dashboard, "dictionary": cmd_dictionary,
+        "find": cmd_find, "show": cmd_show, "price": cmd_price, "checks": cmd_checks, "scan": cmd_scan, "leadlag": cmd_leadlag, "calendar": cmd_calendar, "quality": cmd_quality, "dashboard": cmd_dashboard, "dictionary": cmd_dictionary,
     }[args.command](args)

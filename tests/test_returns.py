@@ -55,3 +55,19 @@ def test_known_changes_wait_for_release_lag():
 def test_rough_threshold():
     assert returns.rough_threshold(100) == pytest.approx(0.2)
     assert returns.rough_threshold(0) is None
+
+
+def test_month_last_and_pct_changes():
+    obs = [(date(2024, 1, 5), 1.0), (date(2024, 1, 30), 2.0), (date(2024, 2, 20), 3.0)]
+    assert returns.month_last(obs) == [(date(2024, 1, 30), 2.0), (date(2024, 2, 20), 3.0)]
+    cfg = release.load_release_config()
+    out = returns.known_changes([(date(2026, 1, 31), 100.0), (date(2026, 2, 28), 110.0)], cfg, "RBA:I2:x", pct=True)
+    assert list(out.values()) == [pytest.approx(0.10)]
+
+
+def test_split_corr_separates_train_and_test():
+    signal = {m: float(m % 7) for m in range(100, 200)}
+    target = {m + 1: signal[m] for m in range(100, 200)}  # perfect lag-1 relationship
+    ntr, ctr, nte, cte = returns.split_corr(signal, target, 1, 160)
+    assert ntr + nte == 100 and ntr == 59 and nte == 41
+    assert ctr == pytest.approx(1.0) and cte == pytest.approx(1.0)
