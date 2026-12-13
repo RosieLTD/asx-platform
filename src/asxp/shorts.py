@@ -57,7 +57,12 @@ def fetch_day(d, timeout=30, retries=2, sleep=time.sleep):
 
 def _num(x):
     x = (x or "").strip().replace(",", "")
-    return float(x) if x else None
+    if x in ("", "-", "--", "n/a", "N/A", "NA"):  # placeholders ASIC uses for "no value"
+        return None
+    try:
+        return float(x)
+    except ValueError:
+        return None
 
 
 def parse_csv(raw, d):

@@ -108,3 +108,14 @@ def test_parse_older_utf16_tab_separated_file():
             "3D ENERGI LTD ORDINARY\tTDO\t603578\t524226804\t.11513681\r\n")
     rows = shorts.parse_csv(text.encode("utf-16"), date(2018, 1, 2))
     assert len(rows) == 1 and rows[0]["product_code"] == "TDO" and rows[0]["short_positions"] == 603578
+
+
+def test_parse_csv_treats_dash_placeholder_as_missing():
+    from datetime import date
+    from asxp.shorts import parse_csv
+    raw = (b"Product,Product Code,Reported Short Positions,Total Product in Issue,"
+           b"% of Total Product in Issue Reported as Short Positions\n"
+           b"A CO,AAA,100,1000,10\nB CO,BBB,-,2000,-\nC CO,CCC,5,500,-\n")
+    rows = parse_csv(raw, date(2024, 1, 2))
+    assert [r["product_code"] for r in rows] == ["AAA", "CCC"]
+    assert rows[1]["pct_short"] is None
