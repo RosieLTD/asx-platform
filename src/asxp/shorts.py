@@ -59,8 +59,13 @@ def _num(x):
 
 def parse_csv(raw, d):
     """Parse one day's file into rows. Rows without a product code or numbers are skipped."""
-    text = raw.decode("utf-8-sig", "replace")
-    rdr = csv.reader(io.StringIO(text))
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):  # older files are UTF-16 text
+        text = raw.decode("utf-16", "replace")
+    else:
+        text = raw.decode("utf-8-sig", "replace")
+    first_line = text.split("\n", 1)[0]
+    delimiter = "\t" if "\t" in first_line and "," not in first_line else ","
+    rdr = csv.reader(io.StringIO(text), delimiter=delimiter)
     header = next(rdr, None)
     if not header or "Product Code" not in [h.strip() for h in header]:
         raise ValueError("unexpected header: " + (",".join(header)[:80] if header else "empty file"))

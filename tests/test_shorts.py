@@ -100,3 +100,11 @@ def test_shorts_command_without_data(tmp_path, monkeypatch):
     db.init_db(con)
     con.close()
     assert cli.main(["shorts"]) == 1
+
+
+def test_parse_older_utf16_tab_separated_file():
+    text = ("Product\tProduct Code\tReported Short Positions\tTotal Product in Issue\t"
+            "% of Total Product in Issue Reported as Short Positions\r\n"
+            "3D ENERGI LTD ORDINARY\tTDO\t603578\t524226804\t.11513681\r\n")
+    rows = shorts.parse_csv(text.encode("utf-16"), date(2018, 1, 2))
+    assert len(rows) == 1 and rows[0]["product_code"] == "TDO" and rows[0]["short_positions"] == 603578
