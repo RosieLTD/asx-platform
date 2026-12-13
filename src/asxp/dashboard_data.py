@@ -13,6 +13,19 @@ MACRO_CHOICES = {
 }
 
 
+# Series used by `asxp scan`: (label, series_id, use percentage change instead of simple difference).
+# Quarterly CPI indexes are used because monthly CPI only starts in April 2024 and F11 monthly AUD/USD goes back to 2010.
+SCAN_SERIES = [
+    ("RBA cash rate target (change, pts)", "RBA:F1:FIRMMCRTD", False),
+    ("AUD/USD monthly (% change)", "RBA:F11:FXRUSD", True),
+    ("Unemployment rate (change, pts)", "ABS:LF:M13.3.1599.20.AUS.M", False),
+    ("CPI all groups, quarterly (% chg)", "ABS:CPI_Q:1.999901.20.50.Q", True),
+    ("CPI trimmed mean, quarterly (% chg)", "ABS:CPI_Q:1.999902.20.50.Q", True),
+    ("Wage Price Index annual chg (pts)", "ABS:WPI:3.THRPEB.7.TOT.10.AUS.Q", False),
+    ("RBA commodity index (% change)", "RBA:I2:GRCPAIAD", True),
+]
+
+
 def load_instruments(con):
     """Return [(instrument_id, label)] with the ASX 200 first."""
     rows = con.execute(

@@ -52,3 +52,10 @@ def test_dictionary_command_writes_file(tmp_path, monkeypatch):
     assert cli.main(["dictionary"]) == 0
     text = (tmp_path / "docs" / "data_dictionary.md").read_text()
     assert "S1" in text and "A / B title" in text
+
+
+def test_scan_series_have_release_rules():
+    from asxp import release
+    cfg = release.load_release_config()
+    for _label, sid, _pct in dd.SCAN_SERIES:
+        assert release.assumed_release(cfg, sid, date(2024, 1, 31)) is not None, sid

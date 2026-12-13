@@ -347,13 +347,12 @@ def cmd_scan(args):
     lags = list(range(1, args.max_lag + 1))
     held = []
     total_tests = total_sig = total_held = 0
-    for label, sid in dd.MACRO_CHOICES.items():
+    for label, sid, pct in dd.SCAN_SERIES:
         obs = dd.load_series(con, sid, date(1990, 1, 1))
         if not obs:
             continue
-        if sid.startswith(("RBA:F1:", "RBA:F11.1:")):
+        if sid.startswith("RBA:F1:"):
             obs = returns.month_last(obs)
-        pct = sid.startswith(("RBA:F11.1:", "RBA:I2:"))
         signal = returns.known_changes(obs, cfg, sid, pct=pct)
         tests = sig = kept = 0
         for sec, target in sectors.items():
